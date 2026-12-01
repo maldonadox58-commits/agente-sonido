@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agente de Sonido</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: directo, de trabajo, como un técnico en el escenario
+   IDEA: una consola — canales (tipo de contenido), fader de tono, botón grande para hablar
+   PICTURE: el botón del micrófono y el borrador son la herramienta
+   COLOUR: azul noche de escenario, texto claro, acento verde "señal"
+   TYPE: Archivo para títulos, Inter para texto */
+:root{--bg:#0f1720;--pn:#17222e;--ln:#26384a;--ink:#e9eef3;--mut:#93a4b5;--ac:#3ddc84;--ac2:#ff6b5b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--ln);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font:800 20px/1.1 Archivo,sans-serif;margin:0}
+h1 span{color:var(--ac)}
+h2{font:700 16px/1.2 Archivo,sans-serif;margin:0 0 10px}
+main{max-width:720px;margin:0 auto;padding:14px 16px 90px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--ln);background:transparent;color:var(--ink);border-radius:999px;padding:9px 13px;font:600 14px Inter;min-height:40px}
+.chip.on{background:var(--ac);color:#06210f;border-color:var(--ac)}
+textarea,input,select{width:100%;background:#0b121a;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:11px;font:16px Inter}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:10px;align-items:center}
+.mic{flex:none;width:64px;height:64px;border-radius:50%;border:0;background:var(--ac2);color:#fff;font:800 13px Archivo}
+.mic.rec{animation:p 1s infinite}
+@keyframes p{50%{box-shadow:0 0 0 10px #ff6b5b33}}
+@media(prefers-reduced-motion:reduce){.mic.rec{animation:none}}
+.btn{border:0;border-radius:12px;padding:12px 16px;font:700 15px Archivo;min-height:46px;background:var(--ln);color:var(--ink)}
+.btn.go{background:var(--ac);color:#06210f;width:100%;font-size:17px;margin-top:12px}
+.btn.wa{background:#25d366;color:#05250f}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts .btn{flex:1 1 120px}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.tono{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+input[type=range]{padding:0;accent-color:var(--ac)}
+#out{min-height:220px}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{border-top:1px solid var(--ln);padding:10px 0;cursor:pointer}
+.hist small{color:var(--mut)}
+.tabs{display:flex;gap:6px}
+.tab{background:none;border:0;color:var(--mut);font:700 14px Archivo;padding:8px 10px;border-radius:8px;min-height:40px}
+.tab.on{color:var(--ink);background:var(--pn)}
+.hide{display:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ac);color:#06210f;padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.st{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agente <span>Sonido</span></h1>
+  <nav class="tabs">
+    <button class="tab on" data-v="crear">Crear</button>
+    <button class="tab" data-v="perfil">Perfil</button>
+    <button class="tab" data-v="hist">Historial</button>
+  </nav>
+</header>
+
+<main>
+<section id="v-crear">
+  <div class="card" style="border-color:var(--ac)">
+    <h2>Post de hoy</h2>
+    <p class="hint" id="hoyTema"></p>
+    <button class="btn go" id="hoyBtn">Escribir el post de hoy</button>
+  </div>
+  <div class="card">
+    <h2>¿Qué hacemos?</h2>
+    <div class="chips" id="tipos"></div>
+  </div>
+  <div class="card">
+    <h2>Dímelo</h2>
+    <div class="row">
+      <button class="mic" id="mic" aria-label="Hablar">HABLAR</button>
+      <textarea id="pedido" rows="3" placeholder="Ej: post del evento de anoche en la fiesta patronal de Baní, 6 cajas por lado y 4 subs, sonó parejo hasta el fondo"></textarea>
+    </div>
+    <p class="hint" id="micHint">Toca HABLAR o usa el micrófono del teclado.</p>
+    <label>Tono</label>
+    <input type="range" id="tono" min="0" max="2" value="1">
+    <div class="tono"><span>Serio</span><span>Cercano</span><span>Fiestero</span></div>
+    <button class="btn go" id="gen">Generar borrador</button>
+    <p class="st" id="st"></p>
+  </div>
+  <div class="card">
+    <h2>Borrador — revisa y aprueba</h2>
+    <textarea id="out" placeholder="Aquí sale el texto. Puedes editarlo antes de enviarlo."></textarea>
+    <div class="acts">
+      <button class="btn wa" id="wa">WhatsApp</button>
+      <button class="btn" id="copy">Copiar</button>
+      <button class="btn" id="otra">Otra versión</button>
+    </div>
+    <label>Foto para Facebook (opcional)</label>
+    <input type="file" id="foto" accept="image/*">
+    <button class="btn go" id="fb" style="background:#1877f2;color:#fff">✅ Aprobar y publicar en Facebook</button>
+  </div>
+</section>
+
+<section id="v-perfil" class="hide">
+  <div class="card">
+    <h2>Tu negocio</h2>
+    <p class="hint">El agente usa esto en todo lo que escribe. Se guarda en este teléfono.</p>
+    <label>Nombre del servicio</label><input id="p_nombre">
+    <label>Tu nombre</label><input id="p_tec">
+    <label>Qué ofreces</label><textarea id="p_serv" rows="2"></textarea>
+    <label>Equipos</label><textarea id="p_eq" rows="2"></textarea>
+    <label>Lo que te hace diferente</label><textarea id="p_dif" rows="3"></textarea>
+    <label>Zonas donde trabajas</label><input id="p_zona">
+    <label>WhatsApp (con código, ej. 18095551234)</label><input id="p_wa" inputmode="tel">
+    <label>Hashtags fijos</label><input id="p_tags">
+  </div>
+  <div class="card">
+    <h2>Cerebro (IA)</h2>
+    <p class="hint">Con tu clave de la API de Claude, los textos salen escritos por la IA. Sin clave, el agente usa plantillas propias. La clave solo se guarda en este teléfono: no compartas la APK con la clave puesta.</p>
+    <label>Clave API (console.anthropic.com)</label><input id="p_key" type="password" placeholder="sk-ant-...">
+    <label>Modelo</label><input id="p_model">
+  </div>
+  <div class="card">
+    <h2>Calendario de temas</h2>
+    <p class="hint">Una línea por día, de lunes a domingo. Al abrir la app, el agente escribe solo el post del tema de hoy.</p>
+    <textarea id="p_cal" rows="7"></textarea>
+  </div>
+  <div class="card">
+    <h2>Facebook</h2>
+    <p class="hint">Para publicar directo en tu página. Llena el ID y el token, o sácalos abajo.</p>
+    <label>ID de la página</label><input id="p_fbid" inputmode="numeric">
+    <label>Token de la página</label><input id="p_fbtok" type="password">
+    <label>Versión de la API Graph</label><input id="p_fbver">
+    <button class="btn go" id="save">Guardar perfil</button>
+  </div>
+  <div class="card">
+    <h2>Sacar token permanente (una vez)</h2>
+    <p class="hint">developers.facebook.com → crea una app tipo Empresa → Configuración › Básica (App ID y Secret). En el Explorador de la API Graph genera un token de usuario con pages_show_list, pages_manage_posts y pages_read_engagement.</p>
+    <label>App ID</label><input id="t_app" inputmode="numeric">
+    <label>App Secret</label><input id="t_sec" type="password">
+    <label>Token de usuario (corto)</label><textarea id="t_cor" rows="2"></textarea>
+    <button class="btn go" id="t_btn">Buscar mis páginas</button>
+    <div id="t_pags" class="chips" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section id="v-hist" class="hide">
+  <div class="card">
+    <h2>Historial</h2>
+    <ul class="hist" id="hist"></ul>
+    <button class="btn" id="clr" style="margin-top:10px">Borrar historial</button>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TIPOS=[
+ {k:'post',n:'Post Facebook/Instagram',d:'un post para Facebook e Instagram, con gancho en la primera línea, 3 a 6 líneas, emojis moderados, llamada a escribir por WhatsApp y hashtags al final'},
+ {k:'estado',n:'Estado WhatsApp',d:'un texto muy corto (máximo 2 líneas) para un estado de WhatsApp'},
+ {k:'video',n:'Guion TikTok/Reel',d:'un guion de video vertical de 30 a 45 segundos: GANCHO (3 s), 3 o 4 frases cortas para decir a cámara con indicación de qué mostrar en pantalla, y CIERRE con llamada a la acción'},
+ {k:'resp',n:'Responder cliente',d:'una respuesta por WhatsApp a un cliente, amable y profesional, que pida los datos que falten (fecha, lugar, cantidad de personas, si es techado o al aire libre, tipo de evento)'},
+ {k:'cot',n:'Cotización',d:'un mensaje de cotización ordenado: tipo de evento, equipo incluido, montaje y técnico, y espacios [PRECIO] para que el dueño ponga los montos. No inventes precios'},
+ {k:'plan',n:'Plan 4 semanas',d:'un plan de contenido de 4 semanas, día por día de lunes a sábado, con una idea concreta por día (tips, antes y después, evento real, pregunta al público)'}
+];
+const DEF={p_nombre:'',p_tec:'Pedro Maldonado',p_serv:'Sonido profesional para eventos: fiestas patronales, bodas, conciertos, actividades.',p_eq:'Line array, Yorkville TX4, subs dobles, consola digital StudioLive.',p_dif:'Técnico calificado: antes del evento calculo los ángulos de las cajas, cuántas cajas hacen falta y predigo la cobertura, para que se oiga parejo de adelante hasta el fondo.',p_zona:'República Dominicana',p_wa:'',p_tags:'#SonidoProfesional #EventosRD #SonidoEnVivo',p_key:'',p_model:'claude-sonnet-5-5',
+ p_cal:'Tip de sonido: un error común en eventos y cómo lo evito\nMostrar el equipo y por qué uso cada pieza\nPor qué en muchos eventos se oye bien cerca y mal atrás\nAntes del evento: cómo calculo ángulos y cobertura\nPregunta al público sobre su próximo evento (boda, patronal, cumpleaños)\nInvitación a reservar fecha con tiempo\nMensaje corto y cercano de cierre de semana',
+ p_fbid:'',p_fbtok:'',p_fbver:'v23.0'};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let P=Object.assign({},DEF,ls.get('as_perfil',{}));
+let tipo=ls.get('as_tipo','post');
+let H=ls.get('as_hist',[]);
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1600)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hora=t=>new Date(t).toLocaleString('es-DO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
+
+// pestañas
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  ['crear','perfil','hist'].forEach(v=>$('v-'+v).classList.toggle('hide',v!==b.dataset.v));
+  if(b.dataset.v==='hist')pintaHist();
+});
+
+// tipos
+function pintaTipos(){$('tipos').innerHTML=TIPOS.map(t=>`<button class="chip${t.k===tipo?' on':''}" data-k="${t.k}">${esc(t.n)}</button>`).join('')}
+$('tipos').onclick=e=>{const k=e.target.dataset.k;if(!k)return;tipo=k;ls.set('as_tipo',k);pintaTipos()};
+pintaTipos();
+
+// perfil
+const campos=Object.keys(DEF);
+campos.forEach(c=>$(c).value=P[c]||'');
+$('save').onclick=()=>{campos.forEach(c=>P[c]=$(c).value.trim());if(!P.p_model)P.p_model=DEF.p_model;ls.set('as_perfil',P);toast('Perfil guardado')};
+
+// micrófono
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,grabando=false;
+if(!SR){$('micHint').textContent='Esta app no trae dictado propio: usa el micrófono del teclado (Gboard) dentro del cuadro.'}
+$('mic').onclick=()=>{
+  if(!SR){$('pedido').focus();toast('Usa el micrófono del teclado');return}
+  if(grabando){rec.stop();return}
+  rec=new SR();rec.lang='es-DO';rec.interimResults=true;rec.continuous=false;
+  const base=$('pedido').value?$('pedido').value+' ':'';
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('pedido').value=base+t};
+  rec.onend=()=>{grabando=false;$('mic').classList.remove('rec');$('mic').textContent='HABLAR'};
+  rec.onerror=()=>toast('No se pudo usar el micrófono');
+  try{rec.start();grabando=true;$('mic').classList.add('rec');$('mic').textContent='PARAR'}catch(e){toast('Micrófono no disponible')}
+};
+
+// generar
+const TONOS=['serio y profesional','cercano y amable, como habla un dominicano con sus clientes','alegre y fiestero, con energía'];
+function prompt(pedido,variar){
+  const t=TIPOS.find(x=>x.k===tipo);
+  return `Eres el asistente de marketing de un servicio de sonido para eventos en República Dominicana.
+PERFIL DEL NEGOCIO:
+- Nombre: ${P.p_nombre||'(sin nombre, no inventes uno)'}
+- Técnico: ${P.p_tec}
+- Servicio: ${P.p_serv}
+- Equipos: ${P.p_eq}
+- Diferencia: ${P.p_dif}
+- Zonas: ${P.p_zona}
+- WhatsApp: ${P.p_wa||'(no puesto)'}
+- Hashtags: ${P.p_tags}
+
+TAREA: escribe ${t.d}.
+TONO: ${TONOS[$('tono').value]}.
+PEDIDO DEL DUEÑO: ${pedido}
+
+Reglas: español dominicano natural, sin exagerar. No inventes testimonios, precios, premios ni datos que el dueño no dio. Destaca que el técnico calcula y mide antes de montar. Si mencionas horas, usa formato de 12 horas (ej. 8:00 p. m.). Devuelve solo el texto final, listo para copiar.${variar?' Haz una versión distinta a la anterior, con otro gancho.':''}`;
+}
+async function ia(pedido,variar){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':P.p_key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:P.p_model||DEF.p_model,max_tokens:1500,messages:[{role:'user',content:prompt(pedido,variar)}]})});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error?.message||('Error '+r.status));
+  return j.content.map(c=>c.text||'').join('').trim();
+}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function plantilla(pedido){
+  const wa=P.p_wa?`📲 WhatsApp: ${P.p_wa}`:'📲 Escríbeme por WhatsApp';
+  const yo=P.p_nombre||P.p_tec;
+  const g=pick(['No es poner bocinas y subir el volumen.','¿Por qué en algunos eventos se oye bien cerca y mal atrás?','Un buen evento se escucha igual al frente que al fondo.','El sonido se calcula antes de montarlo.']);
+  const ped=pedido?pedido.charAt(0).toUpperCase()+pedido.slice(1).replace(/\.?$/,'.'):'';
+  switch(tipo){
+   case 'estado':return `${g} ${ped} ${wa}`.trim();
+   case 'video':return `GANCHO (0–3 s): "${g}"\n[Pantalla: plano del montaje o de la consola]\n\n1. "${ped||'Antes de cada evento hago algo que casi nadie hace.'}"\n[Pantalla: diseño o predicción de cobertura]\n2. "Calculo el ángulo de cada caja y cuántas hacen falta."\n[Pantalla: cajas colgadas]\n3. "Así se oye parejo de adelante hasta el fondo, sin aturdir a nadie."\n[Pantalla: público disfrutando]\n\nCIERRE: "¿Tienes un evento? Escríbeme." ${wa}`;
+   case 'resp':return `¡Saludos! Gracias por escribir a ${yo}. 🙌\nCon gusto le ayudo con el sonido de su evento. Para darle la mejor propuesta, ¿me confirma:\n• Fecha y hora\n• Lugar (techado o al aire libre)\n• Cantidad aproximada de personas\n• Tipo de evento (banda en vivo, DJ, discursos…)\n\nCon eso le calculo cuántas cajas hacen falta para que se oiga bien en todo el espacio.`;
+   case 'cot':return `COTIZACIÓN — ${yo}\n\nEvento: ${ped||'[tipo de evento, fecha y lugar]'}\n\nIncluye:\n• ${P.p_eq}\n• Diseño previo: ángulos y cobertura calculados\n• Montaje, prueba de sonido y técnico durante el evento\n\nTotal: [PRECIO]\nAvance para reservar: [MONTO]\n\n${wa}`;
+   case 'plan':return ['Lunes: tip de sonido (video corto)','Martes: estado con foto de equipo','Miércoles: tip — por qué se oye mal atrás','Jueves: antes del evento (diseño/cobertura)','Viernes: pregunta al público','Sábado: evento real sonando'].map((d,i)=>d).join('\n').replace(/^/, 'Semana 1 a 4 (repetir con temas nuevos):\n');
+   default:return `🎚️ ${g}\n${ped}\nAntes de cada evento calculo los ángulos de las cajas, cuántas hacen falta y hasta dónde llega el sonido parejo. Se escucha bien al frente y al fondo.\n${P.p_serv}\n${wa}\n\n${P.p_tags}`;
+  }
+}
+async function generar(variar){
+  const pedido=$('pedido').value.trim();
+  if(!pedido&&tipo!=='plan'&&tipo!=='resp'){toast('Dime qué quieres');return}
+  $('gen').disabled=true;$('st').textContent='Generando…';
+  let txt;
+  try{
+    if(P.p_key){txt=await ia(pedido,variar);$('st').textContent='Escrito por la IA. Revísalo antes de enviar.'}
+    else{txt=plantilla(pedido);$('st').textContent='Plantilla (sin clave de IA). Pon tu clave en Perfil para textos a la medida.'}
+  }catch(e){txt=plantilla(pedido);$('st').textContent='La IA falló ('+e.message+'). Usé una plantilla.'}
+  $('out').value=txt;$('gen').disabled=false;
+  H.unshift({t:Date.now(),tipo,pedido,txt});H=H.slice(0,50);ls.set('as_hist',H);
+}
+$('gen').onclick=()=>generar(false);
+$('otra').onclick=()=>generar(true);
+
+// aprobar y enviar
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);toast('Copiado')}catch(e){$('out').select();toast('Mantén presionado para copiar')}};
+$('wa').onclick=()=>{const t=$('out').value.trim();if(!t){toast('No hay texto');return}location.href='https://wa.me/?text='+encodeURIComponent(t)};
+
+// post de hoy
+const hoyStr=()=>new Date().toLocaleDateString('es-DO');
+const temaHoy=()=>{const l=(P.p_cal||DEF.p_cal).split('\n').map(s=>s.trim()).filter(Boolean);const d=(new Date().getDay()+6)%7;return l[d]||l[0]||'Tip de sonido'};
+const DN=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+function pintaHoy(){const pub=ls.get('as_pub','')===hoyStr();$('hoyTema').textContent=(pub?'✅ Ya publicaste hoy. ':'')+'Tema del '+DN[(new Date().getDay()+6)%7]+': '+temaHoy()}
+async function postHoy(){
+  tipo='post';ls.set('as_tipo',tipo);pintaTipos();
+  $('pedido').value='Tema de hoy: '+temaHoy();
+  await generar(false);
+  ls.set('as_hoy',hoyStr());
+  $('st').textContent+=' Si te gusta, toca "Aprobar y publicar en Facebook".';
+}
+$('hoyBtn').onclick=postHoy;
+pintaHoy();
+if(P.p_key&&ls.get('as_hoy','')!==hoyStr()&&ls.get('as_pub','')!==hoyStr())postHoy();
+
+// facebook
+const G=(r)=>`https://graph.facebook.com/${P.p_fbver||'v23.0'}/${r}`;
+$('fb').onclick=async()=>{
+  const t=$('out').value.trim();
+  if(!t){toast('No hay texto');return}
+  if(!P.p_fbid||!P.p_fbtok){toast('Pon el ID y token en Perfil');return}
+  $('fb').disabled=true;$('st').textContent='Publicando en Facebook…';
+  try{
+    const f=$('foto').files[0],fd=new FormData();
+    fd.append('access_token',P.p_fbtok);
+    let url;
+    if(f){fd.append('caption',t);fd.append('source',f);url=G(P.p_fbid+'/photos')}
+    else{fd.append('message',t);url=G(P.p_fbid+'/feed')}
+    const j=await (await fetch(url,{method:'POST',body:fd})).json();
+    if(j.error)throw new Error(j.error.message);
+    ls.set('as_pub',hoyStr());pintaHoy();
+    $('st').textContent='✅ Publicado a las '+new Date().toLocaleTimeString('es-DO',{hour:'numeric',minute:'2-digit',hour12:true});
+    $('foto').value='';toast('Publicado');
+  }catch(e){$('st').textContent='❌ Facebook: '+e.message}
+  $('fb').disabled=false;
+};
+$('t_btn').onclick=async()=>{
+  const app=$('t_app').value.trim(),sec=$('t_sec').value.trim(),cor=$('t_cor').value.trim();
+  if(!app||!sec||!cor){toast('Faltan datos');return}
+  $('t_pags').textContent='Buscando…';
+  try{
+    const a=await (await fetch(G('oauth/access_token')+'?'+new URLSearchParams({grant_type:'fb_exchange_token',client_id:app,client_secret:sec,fb_exchange_token:cor}))).json();
+    if(!a.access_token)throw new Error(a.error?.message||'sin token');
+    const p=await (await fetch(G('me/accounts')+'?access_token='+encodeURIComponent(a.access_token))).json();
+    if(!p.data||!p.data.length)throw new Error(p.error?.message||'no hay páginas');
+    window._pags=p.data;
+    $('t_pags').innerHTML=p.data.map((x,i)=>`<button class="chip" data-i="${i}">${esc(x.name)}</button>`).join('');
+  }catch(e){$('t_pags').textContent='❌ '+e.message}
+};
+$('t_pags').onclick=e=>{
+  const i=e.target.dataset.i;if(i==null)return;const x=window._pags[i];
+  P.p_fbid=x.id;P.p_fbtok=x.access_token;$('p_fbid').value=x.id;$('p_fbtok').value=x.access_token;
+  ls.set('as_perfil',P);$('t_sec').value='';$('t_cor').value='';
+  $('t_pags').textContent='✅ Conectado a '+x.name;toast('Página conectada');
+};
+
+// historial
+function pintaHist(){
+  $('hist').innerHTML=H.length?H.map((h,i)=>`<li data-i="${i}"><small>${esc(hora(h.t))} · ${esc((TIPOS.find(x=>x.k===h.tipo)||{}).n||'')}</small><br>${esc(h.txt.slice(0,90))}…</li>`).join(''):'<li>Todavía no hay nada.</li>';
+}
+$('hist').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const h=H[li.dataset.i];$('out').value=h.txt;$('pedido').value=h.pedido;document.querySelector('.tab[data-v=crear]').click()};
+$('clr').onclick=()=>{H=[];ls.set('as_hist',H);pintaHist()};
+}
+</script>
+</body>
+</html>
