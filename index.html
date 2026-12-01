@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agente de Sonido</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1720">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: directo, de trabajo, como un técnico en el escenario
@@ -333,5 +337,6 @@ $('hist').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;cons
 $('clr').onclick=()=>{H=[];ls.set('as_hist',H);pintaHist()};
 }
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
